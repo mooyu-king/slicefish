@@ -1,0 +1,122 @@
+import {icon,mini,action} from './icons.js'
+const $=s=>document.querySelector(s)
+const memory=new Map()
+let persistent=true
+const save=(key,value)=>{
+ memory.set(key,value)
+ try{localStorage.setItem('sf:'+key,value)}catch{persistent=false}
+}
+function read(key){
+ try{return memory.get(key)??localStorage.getItem('sf:'+key)}catch{persistent=false;return memory.get(key)}
+}
+const dialog=$('dialog')
+const gameLayer=$('#gameLayer')
+const track=(event,props={})=>{
+ if(location.hostname==='slicefish.com'&&typeof window.plausible==='function')window.plausible(event,{props})
+}
+let game,modal='',promptEvent,noticeTimer
+function toast(msg,host){
+ const notice=$('#toast')
+ host.append(notice)
+ notice.textContent=msg
+ clearTimeout(noticeTimer)
+ noticeTimer=setTimeout(()=>notice.textContent='',2300)
+}
+function close(){dialog.close();modal='';game?.focusBack()}
+function open(type,title,body,host=document.body){
+ game?.suspend()
+ modal=type
+ if(dialog.parentElement!==host)host.append(dialog)
+ const closeLabel=host===gameLayer?game.tr('close'):'Close'
+ dialog.innerHTML=`<div class="modal"><div class="modal-title"><h2 id="modTitle">${title}</h2>${mini('close',closeLabel)}</div>${body}</div>`
+ if(!dialog.open) dialog.showModal()
+}
+const openGame=(type,title,body)=>open(type,title,body,gameLayer)
+async function copy(url,pwa=false){
+ const host=pwa?document.body:gameLayer
+ try{
+  await navigator.clipboard.writeText(url)
+  if(pwa)track('PWA Link Copied')
+  close();toast(pwa?'Link copied':game.tr('copied'),host)
+ }catch{
+  const label=pwa?'Copy link':game.tr('copy')
+  open('copy',label,`<input aria-label="${label}" readonly>`,host)
+  dialog.querySelector('input').value=url;dialog.querySelector('input').select()
+ }
+}
+let pendingShare='',shareCaption=''
+function share(url,title){
+ pendingShare=url;shareCaption=title
+ const {tr}=game
+ openGame('share',tr('share'),`<p>${title}</p><div class="modal-actions">${action('copy',tr('copy'),'copy')}${navigator.share?action('send',tr('share'),'share','button secondary'):''}</div>`)
+}
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone
+function install(){
+ const help=standalone()?'This window is running as an app. Use your home screen icon to play again.':
+ /iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?
+ 'Open this page in Safari. Tap Share, choose Add to Home Screen, then Add.':
+ promptEvent?'Install SliceFish on this device for a shortcut to the kitchen.':
+ 'Open your browser menu and look for Install app or Add to Home Screen. If neither appears, bookmark the page with Ctrl+D or ⌘D.'
+ open('install','Install App',`<p>${help}</p><div class="modal-actions">${promptEvent&&!standalone()?action('native','Install App','install'):''}${action('siteCopy','Copy site link','copy','button secondary')}</div>`)
+ track('PWA Install Help')
+}
+window.addEventListener('beforeinstallprompt',e=>{
+ e.preventDefault();promptEvent=e;track('PWA Install Available')
+ if(modal==='install')install()
+})
+window.addEventListener('appinstalled',()=>{track('PWA Installed');promptEvent=null;if(modal==='install')close()})
+if(standalone()){
+ track('PWA Page View')
+ try{if(!sessionStorage.getItem('sf:app')){track('PWA Session');sessionStorage.setItem('sf:app','1')}}catch{}
+}
+const ticker=$('.ticker')
+dialog.addEventListener('cancel',e=>{e.preventDefault();close()})
+dialog.addEventListener('click',e=>{if(e.target===dialog)close()})
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('button')
+ if(!button) return
+ const id=button.dataset.act
+ if(id==='close')close()
+ if(id==='install'){track('PWA Install Click');install()}
+ if(id==='copy')copy(pendingShare)
+ if(id==='send'){
+  try{await navigator.share({title:'SliceFish',text:shareCaption,url:pendingShare});close()}
+  catch(error){if(error.name!=='AbortError')button.hidden=true}
+ }
+ if(id==='siteCopy')copy('https://slicefish.com/',true)
+ if(id==='native'&&promptEvent){
+  const ev=promptEvent;promptEvent=null
+  try{await ev.prompt();const result=await ev.userChoice;track('PWA Install Result',{result:result.outcome});close()}catch{install()}
+ }
+ if(id==='ticker'){
+  let paused=ticker.classList.toggle('stopped')
+  button.setAttribute('aria-pressed',String(paused))
+  button.title=button.ariaLabel=paused?'Resume updates':'Pause updates'
+  button.innerHTML=icon(paused?'play':'pause')
+ }
+ if(id==='zoom'){
+  const img=button.parentElement.querySelector('img')
+  open('zoom','Illustration',`<img class="zoomed" alt="${img.alt}" src="${img.src}"><p>${button.closest('figure').querySelector('figcaption').textContent}</p>`)
+ }
+ if(id==='try'){
+  const index=Number(button.dataset.answer)
+  $('#answer').textContent=['Wait for the tail to settle. A moving shadow can be a better clue than the head.','Good call. A landing is the safest window for one deliberate strike.','An extra tap can land during recovery. Let the board clear before you try again.'][index]
+  document.querySelectorAll('[data-answer]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ }
+})
+if(location.pathname==='/sandwich-game/'&&new URLSearchParams(location.search).has('daily')){
+ $('.nav [aria-current]')?.removeAttribute('aria-current')
+ $('.nav [data-tab=daily]').setAttribute('aria-current','page')
+}
+if($('#game')){
+ try{
+  const {mount}=await import('./game.js')
+  game=mount($('#game'),{icon,action,mini,read,save,open:openGame,close,share,track,persistent:()=>persistent})
+ }catch(e){
+  console.error(e)
+  $('#stage').innerHTML='<div class="failure">Could not load this game. <a href="">Reload</a></div>'
+ }
+}
+if('serviceWorker' in navigator){
+ navigator.serviceWorker.register('/sw.js').catch(()=>track('PWA Service Worker Error'))
+}

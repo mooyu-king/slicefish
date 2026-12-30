@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://slicefish.com/sitemap.xml

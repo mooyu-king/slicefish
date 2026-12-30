@@ -1,0 +1,26 @@
+{
+  "name": "SliceFish – Seaside Arcade",
+  "short_name": "SliceFish",
+  "lang": "en",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#fcf8ed",
+  "background_color": "#10374d",
+  "description": "Play SliceFish Classic and Bait the Chef in one seaside kitchen.",
+  "icons": [
+    {
+      "src": "/slicefish-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/slicefish-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
