@@ -44,11 +44,23 @@ async function copy(url,pwa=false){
   dialog.querySelector('input').value=url;dialog.querySelector('input').select()
  }
 }
-let pendingShare='',shareCaption=''
-function share(url,title){
- pendingShare=url;shareCaption=title
+let pendingShare='',shareCaption='',sharedCard=null
+function share(url,title,renderCard=null){
+ pendingShare=url;shareCaption=title;sharedCard=null
  const {tr}=game
- openGame('share',tr('share'),`<p>${title}</p><div class="modal-actions">${action('copy',tr('copy'),'copy')}${navigator.share?action('send',tr('share'),'share','button secondary'):''}</div>`)
+ const preview=renderCard?`<canvas class="scoreCard" width="1080" height="1080" role="img" aria-label="${tr('card')}"></canvas>`:''
+ const card=renderCard?action('saveCard',tr('saveCard'),'install','button secondary'):''
+ openGame('share',tr('share'),`${preview}<p class="shareLine"></p><div class="modal-actions sendOptions">${action('copy',tr('copy'),'copy')}${card}${navigator.share?action('send',tr('share'),'share','button secondary'):''}</div>`)
+ dialog.querySelector('.shareLine').textContent=title
+ if(!renderCard)return
+ const target=dialog.querySelector('.scoreCard')
+ const button=dialog.querySelector('[data-act=saveCard]')
+ button.disabled=true
+ renderCard(target).then(blob=>{
+  if(!target.isConnected)return
+  sharedCard=new File([blob],'slicefish-score.png',{type:'image/png'})
+  button.disabled=false
+ }).catch(()=>{target.hidden=true;button.hidden=true})
 }
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone
 function install(){
@@ -79,8 +91,16 @@ document.addEventListener('click',async e=>{
  if(id==='close')close()
  if(id==='install'){track('PWA Install Click');install()}
  if(id==='copy')copy(pendingShare)
+ if(id==='saveCard'&&sharedCard){
+  const anchor=document.createElement('a')
+  anchor.href=URL.createObjectURL(sharedCard);anchor.download=sharedCard.name
+  anchor.click();setTimeout(()=>URL.revokeObjectURL(anchor.href),30000)
+  track('Score Card Saved')
+ }
  if(id==='send'){
-  try{await navigator.share({title:'SliceFish',text:shareCaption,url:pendingShare});close()}
+  const payload={title:'SliceFish',text:shareCaption,url:pendingShare}
+  if(sharedCard&&navigator.canShare?.({...payload,files:[sharedCard]}))payload.files=[sharedCard]
+  try{await navigator.share(payload);close()}
   catch(error){if(error.name!=='AbortError')button.hidden=true}
  }
  if(id==='siteCopy')copy('https://slicefish.com/',true)

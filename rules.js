@@ -58,7 +58,7 @@ export function parseTicket(search,today=dayOf()){
  return {id,transfer:true,cuts}
 }
 // Older shared tickets with three portions remain playable.
-export const plateSizes=[3,5,7]
+export const plateSizes=[3,5,6,7]
 export function platter(cuts){
  const total=cuts.reduce((sum,n)=>sum+n,0)
  const kind=cuts.every(n=>n===1)?'thick':cuts.every(n=>n===2)?'split':cuts.every(n=>n===3)?'thin':'mixed'

@@ -28,7 +28,7 @@ export function mount(root,ui){
  const positions=[21,50,79]
  const fillTitle=()=>tr(ticket.cuts?platter(ticket.cuts).kind:idx%2?'thin':'thick')
  const transferCount=()=>ticket.cuts?platter(ticket.cuts).total+' '+tr('pieces'):''
- const hunt=puzzle?null:harbor({stage,$,ui,tr:k=>tr(k),beep,message,burst,live:()=>mode==='catch'&&!paused})
+ const hunt=puzzle?null:harbor({stage,$,ui,tr:k=>tr(k),beep,message,burst,restore:resultView,live:()=>mode==='catch'&&!paused})
  const languageHint=()=>puzzle?'fishHelp':hunt.help()
  const active=()=>['catch','solve'].includes(mode)
  const wide=()=>!!document.fullscreenElement||root.classList.contains('wide')
@@ -57,7 +57,7 @@ export function mount(root,ui){
    select('relax',tr('relax'),'easy',!timed)+select('timed',tr('timed'),'timer',timed):
    hunt.choices(select)
   const controls=active()?action('pause',tr('pause'),'pause','option')+mini('restart',tr('restart'),'retry')+mini('menu',tr('menu'),'home'):
-   mode==='result'?action('menu',tr('menu'),'home','option'):choices
+   mode==='result'?action('menu',tr('menu'),'home','option')+(hunt?action('replay',tr('replay'),'film','option'):''):choices
   const mute=sound?'mute':'audio',screen=wide()?'shrink':'expand'
   $('.choices').innerHTML=controls
   $('#gameTools').innerHTML=mini('help',tr('help'))+mini('sound',tr(mute),sound?'audio':'mute')+mini('share',tr('share'))+mini('screen',tr(screen),screen)
@@ -76,6 +76,7 @@ export function mount(root,ui){
   $('#pads').hidden=true
  }
  function menu(){
+  hunt?.cancelReplay()
   cancelAnimationFrame(raf);mode='menu';paused=false
   resetStage('splash '+(puzzle?'sunset':''))
   stage.innerHTML=`<div class="glints"><i></i><i></i><i></i></div><div class="startbox"><img class="wordart" src="/slicefish-${puzzle?'bait':'title'}.svg" alt="${puzzle?'Bait the Chef':'SliceFish'}">${action('start',tr('play'),'play','playbtn')}</div>`
@@ -95,6 +96,7 @@ export function mount(root,ui){
   if(!ui.persistent())hint.insertAdjacentHTML('beforeend','<small>'+tr('local')+'</small>')
  }
  function start(){
+  hunt?.cancelReplay()
   cancelAnimationFrame(raf)
   clock=0;last=performance.now();paused=false;solution=false;result=''
   resetStage('board');stage.focus({preventScroll:true})
@@ -193,6 +195,7 @@ export function mount(root,ui){
   resultView()
  }
  function resultView(){
+  hunt?.cancelReplay()
   const win=result!=='fail'
   resetStage('board end')
   if(!puzzle){hunt.result();deckView();stage.focus({preventScroll:true});return}
@@ -301,6 +304,7 @@ export function mount(root,ui){
  document.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey)return
   const k=e.key.toLowerCase()
+  if(mode==='result'&&hunt?.replaying()&&k==='escape'){resultView();return}
   if(k==='escape'&&root.classList.contains('wide')){toggleScreen();return}
   if(!active())return
   if(['p','escape'].includes(k)&&!e.repeat){paused?resume():suspend();return}
@@ -309,7 +313,7 @@ export function mount(root,ui){
   if(e.repeat)return
   if(mode==='solve'&&'123asd'.includes(k)&&k.length===1)jump('123asd'.indexOf(k)%3)
  })
- document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){suspend();if(hunt?.replaying())resultView()}})
  window.addEventListener('pagehide',suspend)
  setGameLanguage(initial)
  menu()

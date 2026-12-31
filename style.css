@@ -51,6 +51,11 @@ p a{color:#007579;font-weight:700;text-decoration:underline;text-underline-offse
 .chapter.text-only,.chapter.text-only:nth-child(even){grid-template-columns:minmax(0,1fr)}
 .chapter.text-only>div{max-width:100%}
 .topics:has(a:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:701px){.topics:has(a:nth-child(5)){grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:700px){
+ .topics:has(a:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .topics:has(a:nth-child(5)) a:last-child{grid-column:1/-1}
+}
 .chapter:nth-child(odd) figure{order:1}
 .chapter:nth-child(even){grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
 figure{min-width:0}

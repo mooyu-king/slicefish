@@ -1,4 +1,6 @@
 const paths={
+film:'M3 4h18v16H3zM3 8h18M8 4v4m8-4v4m-6 3 6 3-6 3z',
+card:'M3 5h18v14H3zM3 17l5-5 4 4 4-6 5 7M8 9h.1',
 flag:'M5 22V3q4-3 8 0t7 0v10q-3 3-7 0t-8 0',
 lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 4v3',
 lemon:'M3 18C1 6 12 2 19 4Q24 11 18 17Q13 23 4 21ZM7 15q1-5 6-7',
