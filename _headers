@@ -1,0 +1,7 @@
+# Dedicated arcade players
+/player/slice-fish/*
+  Content-Security-Policy: frame-ancestors 'self' https://bloodmoney2.app https://cobb-can-move.net https://templeofthejackal.com https://penfight.org https://frankiesfunhouse.org
+  X-Robots-Tag: noindex
+/player/bait-the-chef/*
+  Content-Security-Policy: frame-ancestors 'self' https://digoutthevillage.xyz https://screw.games https://puzzletorture.org https://everylastgraingame.online
+  X-Robots-Tag: noindex

@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>slice-fish</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/game.css"><style>html,body{margin:0!important;padding:0!important;overflow-x:clip}.arena{margin:0!important;padding:0!important}.arena .game{width:100%!important;border:none!important;border-radius:0!important;box-shadow:none!important}#game button{touch-action:manipulation}#gameLayer:empty,.ticker,[data-act=screen]{display:none!important}#game{height:100dvh;max-height:100dvh;overflow:auto}#game .glass{align-self:center}#game #hint{font-size:12px}#game button:not([data-tile]){min-height:44px} @media(min-width:721px) and (min-height:521px){#game .glass{width:min(100%,calc((100dvh - 165px)*1.7777))}}</style><script>(()=>{const parents=new Set(["https://bloodmoney2.app","https://cobb-can-move.net","https://templeofthejackal.com","https://penfight.org","https://frankiesfunhouse.org"]);parents.add(location.origin)
+ const ref=location.ancestorOrigins?.[0]||(document.referrer?new URL(document.referrer).origin:'')
+ if(parent!==window&&ref&&!parents.has(ref)){location.replace('about:blank');return}
+ addEventListener('message',e=>{
+ if(e.source!==parent||e.data!=='check-game'||!parents.has(e.origin)||document.readyState!=='complete')return
+ if(document.querySelector("#stage button")?.offsetWidth>0)parent.postMessage('game-ready',e.origin)
+ })})()</script></head><body class="page-classic"><nav class="nav" hidden><span data-tab="classic"></span><span data-tab="daily"></span></nav><main><section class="arena" aria-label="SliceFish"><div class="game wide" id="game" data-mode="classic">
+ <div class="glass"><div id="stage" class="stage splash " tabindex="-1"><div class="startbox"><img class="wordart" src="/slicefish-title.svg" alt="SliceFish"><noscript>Enable JavaScript to play.</noscript></div></div><div id="curtain" hidden></div></div>
+ <div id="pads" hidden></div><div id="switcher" hidden></div>
+ <div id="deck"><div class="choices"></div><div class="utilities">
+ <button id="language" data-act="language" aria-haspopup="dialog" aria-label="Game language" title="Game language" hidden><svg aria-hidden="true" class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20z"/></svg><strong>EN</strong></button>
+ <div id="gameTools"></div></div></div><div id="hint" role="status" aria-live="polite"></div>
+ <div id="gameLayer"></div>
+ </div></section></main><dialog aria-labelledby="modTitle"></dialog><script type="module" src="round.js"></script></body></html>
