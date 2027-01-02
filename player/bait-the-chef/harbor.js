@@ -15,7 +15,7 @@ const rig=(markup,key)=>markup.replaceAll('id="','id="'+key+'-').replaceAll('url
 const previewKnife=rig(cleaver,'aim')
 const place=(el,p,offset=0)=>{el.style.left=p.x+'%';el.style.top=(p.y+offset)+'%'}
 
-export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
+export function harbor({stage,$,ui,tr,beep,message,burst,restore,live,moved}){
  const {read,save,open,close,icon,mini,action,track}=ui
  const quiet=matchMedia('(prefers-reduced-motion: reduce)')
  const canvas=document.createElement('canvas')
@@ -41,7 +41,13 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
  function choices(select){
   return ['hunt','escape','rush','daily'].map((key,i)=>select(key,tr(key),['blade','fish','normal','daily'][i],kind===key)).join('')
  }
- const atlas=levelPicker({$,tr,icon,open,close,getMap:()=>map=progress(),start:i=>{choose('hunt');stageId=i}})
+ function pickLevel(i){
+  map=progress()
+  if(!Number.isInteger(i)||i<0||i>map.open||!menus[i])return false
+  choose('hunt');stageId=i
+  return true
+ }
+ const atlas=levelPicker({$,tr,icon,open,close,getMap:()=>map=progress(),start:pickLevel})
  function welcome(){
   s=null;feedback=''
   const date=trip.day||dayOf()
@@ -267,6 +273,9 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   if(s)s.aiming=false
   if($('.dropCancel'))$('.dropCancel').hidden=true
  }
+ function act(){
+  if(s.escape?dodge(s):swing(s))moved()
+ }
  stage.addEventListener('pointerdown',ev=>{
   if(!playing()||!ev.isPrimary||ev.button!==0||ev.target.closest('button'))return
   stage.focus({preventScroll:true})
@@ -285,8 +294,7 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   const {cancel,touch}=hand
   stopInput()
   if(!cancel){
-   if(s.escape)dodge(s)
-   else swing(s)
+   act()
    s.aiming=!touch
   }
  })
@@ -305,10 +313,7 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   }else if(k==='b'&&!e.repeat)ringBell(s)
   else if(k===' '&&!e.target.closest?.('button,a')){
    e.preventDefault()
-   if(!e.repeat){
-    if(s.escape)dodge(s)
-    else swing(s)
-   }
+   if(!e.repeat)act()
   }
  }
  document.addEventListener('keyup',e=>down.delete(e.key.toLowerCase()))
@@ -364,7 +369,7 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   }
   draw(start)
  }
- function finish(){
+ function finish(activity){
   stopInput()
   if(s.rush){
    best=Math.max(Number(read('rushHigh'))||0,s.hits)
@@ -391,7 +396,7 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
    best=map.records[stageId]
   }
   if(s.outcome==='clear')plates=Array(s.goal).fill(1)
-  track('Game End',{...meta(),result:s.outcome,hits:s.hits,misses:s.misses,swings:s.swings,doubles:s.doubles,dodges:s.dodges,lemons:s.deliveries})
+  track('Game End',{...meta(),...activity,result:s.outcome,stars:score(s).stars,hits:s.hits,misses:s.misses,swings:s.swings,doubles:s.doubles,dodges:s.dodges,lemons:s.deliveries})
  }
  function plateNote(){
   const dish=order(platter(plates).id)
@@ -451,7 +456,10 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
    if(comparable)message(better(cfg,trip.rival)?'ahead':better(trip.rival,cfg)?'rival':'tie',describe(trip.rival))
    else if(s.day&&s.day===dayOf())message('streak',' · '+streakOf(read('daysCleared'),s.day).count)
    else if(s.day)message('dailyGoal')
-   else message(champion?'champion':'winBay',' · '+s.misses+' '+tr('missCount')+(s.doubles?' · '+s.doubles+' × '+tr('double'):'')+(!ui.persistent()?' · '+tr('local'):''))
+   else if(cfg.stars<3&&ui.persistent()){
+    const gap=s.swings-(cfg.stars===2?s.plan.par:s.plan.two)
+    message('improve',' · −'+gap+' '+icon('blade')+' → '+'★'.repeat(cfg.stars+1))
+   }else message(champion?'champion':'winBay',' · '+s.misses+' '+tr('missCount')+(s.doubles?' · '+s.doubles+' × '+tr('double'):'')+(!ui.persistent()?' · '+tr('local'):''))
   }else if(s.rush&&trip.rival){
    const delta=s.hits-trip.rival.hits||trip.rival.misses-s.misses
    message(delta>0?'ahead':delta<0?'rival':'tie',describe(trip.rival))
@@ -516,6 +524,6 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   }
   ui.share('https://slicefish.com'+url,'SliceFish · '+label,render)
  }
- return {meta,choices,welcome,start,frame,finish,result,labels,stopInput,command,key,share,cancelReplay,
+ return {meta,choices,welcome,start,frame,finish,result,labels,stopInput,command,key,share,cancelReplay,pickLevel,openLevel:()=>progress().open+1,
   replaying:()=>!!movie,help:()=>kind==='escape'?'escapeHelp':kind==='rush'?'rushHelp':'chefHelp'}
 }

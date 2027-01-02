@@ -14,7 +14,9 @@ function read(key,fresh=false){
 const dialog=$('dialog')
 const gameLayer=$('#gameLayer')
 const track=(event,props={})=>{
- if(location.hostname==='slicefish.com'&&typeof window.plausible==='function')window.plausible(event,{props})
+ if(location.hostname!=='slicefish.com'||typeof window.plausible!=='function')return
+ // Measurements must never block game input or round transitions.
+ try{window.plausible(event,{props:{...props,edition:'board-2'}})}catch{}
 }
 let game,modal='',promptEvent,noticeTimer
 function toast(msg,host){
@@ -168,18 +170,28 @@ if(location.pathname==='/sandwich-game/'&&new URLSearchParams(location.search).h
  $('.nav [aria-current]')?.removeAttribute('aria-current')
  $('.nav [data-tab=daily]').setAttribute('aria-current','page')
 }
+let refreshTargets=()=>{}
 if($('#game')){
  try{
   const {mount}=$('#game').dataset.mode==='duel'?await import('/duel.js'):await import('./game.js')
-  game=mount($('#game'),{icon,action,mini,read,save,open:openGame,close,share,track,persistent:()=>persistent})
+  game=mount($('#game'),{icon,action,mini,read,save,open:openGame,close,share,track,persistent:()=>persistent,levelsChanged:()=>refreshTargets()})
  }catch(e){
   console.error(e)
   $('#stage').innerHTML='<div class="failure">Could not load this game. <a href="">Reload</a></div>'
  }
 }
 document.addEventListener('click',e=>{
- const link=e.target.closest('a[href="/two-player/"]')
- if(link)track('Duel Link',{from:link.closest('header')?'nav':link.closest('.ticker')?'news':link.closest('footer')?'footer':'body'})
+ const link=e.target.closest('a')
+ if(!link)return
+ const cards=link.closest('.quickLinks')
+ if(link.getAttribute('href')==='/two-player/'){
+  const from=cards?'cards':link.closest('.quickActions')?'board':link.closest('header')?'nav':link.closest('.ticker')?'news':link.closest('footer')?'footer':link.closest('.guideDuel')?'guide':'faq'
+  track('Duel Link',{from})
+ }else if(cards)track('Mode Link',{from:'cards',mode:link.pathname==='/'?'daily':'sandwich'})
 })
 const targets=$('.targets')
-if(targets)import('/targets.js').then(({bindTargets})=>bindTargets(targets))
+if(targets)import('/targets.js').then(({bindTargets})=>{
+ refreshTargets=bindTargets(targets,game?.campaign,track)
+ window.addEventListener('pageshow',refreshTargets)
+ window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('arcade-sf:'))refreshTargets()})
+}).catch(()=>{ /* The static level 100 example remains readable. */ })

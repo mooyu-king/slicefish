@@ -14,6 +14,11 @@ export function mount(root,ui){
  const entry=document.referrer.startsWith(location.origin+'/')?new URL(document.referrer).pathname:''
  const source=entry==='/'?'home':entry==='/slice-that-fish-guide/'?'guide':entry?'site':'other'
  const seat=i=>i===1&&cpu?'CPU':'P'+(i+1)
+ // The two fixed sets of controls keep their seats when the roles change.
+ const wins=[0,0],players=new Set()
+ const duelMode=()=>cpu?'practice':'local'
+ const participation=()=>players.size===(cpu?1:2)?'yes':'no'
+ const roles=i=>[0,1].map(n=>`<span class="${n===i?'cool':'hot'}">${icon(n===i?'fish':'blade')}${seat(n)} · ${tr(n===i?'seatFish':'seatKnife')}</span>`)
  const fmt=n=>(n/1000).toFixed(3)+'s'
  const live=()=>phase==='round'
  const wide=()=>!!document.fullscreenElement||root.classList.contains('wide')
@@ -55,6 +60,7 @@ export function mount(root,ui){
  }
  function menu(){
   cancelAnimationFrame(frame);phase='menu';paused=false;first=null;second=null
+  wins.fill(0)
   root.dataset.phase=phase;stage.className='stage duelCover';pads.hidden=true
   stage.innerHTML=`<div class="matchup"><strong>VS</strong></div>
    <div class="duelTitle">${tr('duel')}</div>
@@ -64,6 +70,7 @@ export function mount(root,ui){
  }
  function setup(){
   const s=state
+  const [left,right]=roles(s.seat)
   stage.className='stage board duelBoard'+(s.seat?' reversed':'')
   stage.innerHTML=`<div class="duelHud">
     <div class="cool">${icon('fish')}${seat(s.seat)} <span>${icon('heart').repeat(2)}</span><i></i></div>
@@ -72,20 +79,21 @@ export function mount(root,ui){
    </div><div class="duelLanes">${lanes.map((x,i)=>`<div style="left:${x}%"><i></i><strong>${labels[0][i]} <em>${labels[1][i]}</em></strong></div>`).join('')}</div>
    <div class="duelLemon"></div><div class="duelAim"></div><div class="duelShadow"></div>
    <div class="duelPip">${fish(0,true)}</div><div class="duelKnife">${cleaver}</div>
-   <div class="duelPop" role="status"></div><div class="duelCount"></div><div class="duelPause" hidden></div>`
+   <div class="duelPop" role="status"></div><div class="duelCount">${left}<b></b>${right}</div><div class="duelPause" hidden></div>`
   drawPads(s.seat);pads.hidden=false
   uiState={fish:$('.duelPip'),knife:$('.duelKnife'),target:$('.duelAim'),shadow:$('.duelShadow'),
-   clock:$('.duelTimer strong'),count:$('.duelCount'),pop:$('.duelPop'),fruit:$('.duelLemon'),
+   clock:$('.duelTimer strong'),count:$('.duelCount'),number:$('.duelCount b'),pop:$('.duelPop'),fruit:$('.duelLemon'),
    energy:$('.duelHud .cool i'),charge:$('.duelHud .hot i'),hearts:$('.duelHud .cool span'),
    ready:$('.duelHud .hot span'),fishPad:$('.hands.cool'),knifePad:$('.hands.hot'),paused:$('.duelPause')}
   tell('duelHint','timer');deck()
  }
- function launch(i){
+ function launch(i,rematch=false){
   cancelAnimationFrame(frame)
   if(!i){
    first=null;second=null;bonus=Number(Math.random()<.5)
-   track('Duel Start',{mode:cpu?'practice':'local',source})
-  }else track('Duel Swap',{mode:cpu?'practice':'local'})
+   players.clear()
+   track('Duel Start',{mode:duelMode(),source,rematch:rematch?'yes':'no'})
+  }else track('Duel Swap',{mode:duelMode(),played:participation()})
   state=leg(i,bonus);phase='round';root.dataset.phase=phase
   bot=cpu?robot(state):null;paused=false;wait=2000;stop=0
   setup();paint();stage.focus({preventScroll:true});last=performance.now();frame=requestAnimationFrame(loop)
@@ -114,7 +122,7 @@ export function mount(root,ui){
   const drop=lock?1-(s.impact-s.t)/windup:1,smack=s.t-s.impact
   const frameTime=short.matches?0:s.t
   const count=wait>0?String(Math.ceil(wait/1000)):''
-  if(v.count.textContent!==count)v.count.textContent=count
+  if(v.number.textContent!==count)v.number.textContent=count
   v.count.hidden=!wait
   v.clock.textContent=((roundMs-s.t)/1000).toFixed(1)
   v.clock.classList.toggle('lastCall',s.t>=9000)
@@ -164,16 +172,25 @@ export function mount(root,ui){
   sync(performance.now())
   if(wait||!live()||state.over)return
   if(act(state,i,n)){
+   if(!players.has(i)){
+    players.add(i)
+    if(participation()==='yes')track('Duel Active',{mode:duelMode(),round:state.seat+1})
+   }
    react();paint()
    const el=$('[data-seat="'+i+'"][data-lane="'+n+'"]')
    el.classList.add('pressed');setTimeout(()=>el.classList.remove('pressed'),145)
   }else if(i===state.seat&&!state.energy){hint.dataset.rest='1';tell('tired','normal')}
  }
  function finish(){
-  if(!state.seat){first=score(state);phase='swap'}
+  if(!state.seat){
+   first=score(state);phase='swap'
+   track('Duel First Round',{mode:duelMode(),played:participation()})
+  }
   else{
    second=score(state);phase='final'
-   track('Duel Finish',{mode:cpu?'practice':'local',result:['draw','p1','p2'][winner(first,second)+1]})
+   const best=winner(first,second)
+   if(best>=0)wins[best]++
+   track('Duel Finish',{mode:duelMode(),played:participation(),result:['draw','p1','p2'][best+1]})
   }
   showResult()
  }
@@ -182,10 +199,12 @@ export function mount(root,ui){
   root.dataset.phase=phase;pads.hidden=true;stage.className='stage board duelEnd'
   const line=(r,i)=>`<div class="resultLine ${i===best?'victor':''}"><b>${icon(i===best?'award':'fish')}${seat(i)}</b><strong>${fmt(r.time)}</strong><span>${icon('heart')}${r.hp}</span>${end?'<span>'+icon('blade')+(i?first:second).swings+'</span>':''}</div>`
   const title=end?(best<0?tr('tie'):seat(best)+' '+tr('wins')):seat(0)+' · '+tr(first.hp?'lived':'out')
-  const sub=end?tr(best<0?'tie':first.time===second.time?'hpWin':'timeWin'):seat(0)+' · '+tr('seatKnife')+'    /    '+seat(1)+' · '+tr('seatFish')
+  const sub=end?tr(best<0?'tie':first.time===second.time?'hpWin':'timeWin'):`<span class="swapSeats">${roles(1).join('')}</span>`
   stage.innerHTML=`<div class="duelReceipt" role="status"><strong>${title}</strong>${line(first,0)}${end?line(second,1):''}<small>${sub}</small>
    <div>${action(end?'rematch':'swap',tr(end?'rematch':'swap'),end?'retry':'swap','button')}${end?action('share',tr('share'),'share','button secondary'):''}</div></div>`
-  tell(end?'challenge':'swap',end?'award':'swap');deck()
+  if(end)hint.innerHTML=`${icon('award')}<span class="matchScore">${tr('series')} · P1 <b>${wins[0]} – ${wins[1]}</b> ${seat(1)}</span>`
+  else tell('keepKeys','swap')
+  deck()
   stage.querySelector('button').focus({preventScroll:true})
  }
  function suspend(){
@@ -223,9 +242,12 @@ export function mount(root,ui){
   if(b.hasAttribute('data-lane')){if(!e.detail)move(+b.dataset.seat,+b.dataset.lane);return}
   audio()
   if(id==='duo'||id==='practice'){cpu=id==='practice';menu();$('[data-act='+id+']').focus({preventScroll:true})}
-  if(id==='rematch')track('Duel Rematch',{mode:cpu?'practice':'local'})
-  if(id==='begin'||id==='rematch')launch(0)
-  if(id==='swap')launch(1)
+  if(id==='rematch'&&phase==='final'){
+   track('Duel Rematch',{mode:duelMode(),played:participation()})
+   launch(0,true)
+  }
+  if(id==='begin'&&phase==='menu')launch(0)
+  if(id==='swap'&&phase==='swap')launch(1)
   if(id==='pause')paused?resume():suspend()
   if(id==='resume')resume()
   if(id==='menu')menu()

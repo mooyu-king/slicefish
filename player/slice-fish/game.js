@@ -24,11 +24,16 @@ export function mount(root,ui){
  let mode='menu', timed=read('timed')==='yes',sound=read('sound')!=='off'
  let ticket=parseTicket(location.search), idx=ticket.id, puzzleState, goal
  let paused=false,phase='',clock=0,at=0,deadline=0,feedback='',scoreKey='',best='',result='',last=0
- let ac,raf,solution=false,misses=0
+ let ac,raf,solution=false,misses=0,firstMove=false,via='board'
  const positions=[21,50,79]
  const fillTitle=()=>tr(ticket.cuts?platter(ticket.cuts).kind:idx%2?'thin':'thick')
  const transferCount=()=>ticket.cuts?platter(ticket.cuts).total+' '+tr('pieces'):''
- const hunt=puzzle?null:harbor({stage,$,ui,tr:k=>tr(k),beep,message,burst,restore:resultView,live:()=>mode==='catch'&&!paused})
+ function moved(){
+  if(firstMove)return
+  firstMove=true
+  track('Game Active',roundInfo())
+ }
+ const hunt=puzzle?null:harbor({stage,$,ui,tr:k=>tr(k),beep,message,burst,restore:resultView,live:()=>mode==='catch'&&!paused,moved})
  const languageHint=()=>puzzle?'fishHelp':hunt.help()
  const active=()=>['catch','solve'].includes(mode)
  const wide=()=>!!document.fullscreenElement||root.classList.contains('wide')
@@ -52,6 +57,7 @@ export function mount(root,ui){
   try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}
  }
  function deckView(){
+  ui.levelsChanged?.()
   const select=(id,text,img,yes)=>`<button class="option" data-act="${id}" aria-pressed="${yes}">${icon(img)}<span>${text}</span></button>`
   let choices=puzzle?
    select('relax',tr('relax'),'easy',!timed)+select('timed',tr('timed'),'timer',timed):
@@ -108,12 +114,12 @@ export function mount(root,ui){
   }
   if(!ui.persistent())hint.insertAdjacentHTML('beforeend','<small>'+tr('local')+'</small>')
  }
- function start(){
+ function start(entry='board'){
   hunt?.cancelReplay()
   cancelAnimationFrame(raf)
+  via=entry;firstMove=false
   clock=0;last=performance.now();paused=false;solution=false;result=''
   resetStage('board');stage.focus({preventScroll:true})
-  track('Game Start',roundInfo())
   if(puzzle){
    if(ticket.day&&location.search.includes('daily')&&!new URLSearchParams(location.search).get('daily')){
     ticket=parseTicket(location.search);idx=ticket.id
@@ -125,6 +131,7 @@ export function mount(root,ui){
   }else{
    mode='catch';hunt.start()
   }
+  track('Game Start',roundInfo())
   deckView();last=performance.now();loop(last)
  }
  function burst(x,y,ok,txt,knife=true){
@@ -136,8 +143,8 @@ export function mount(root,ui){
   stage.append(fx);setTimeout(()=>fx.remove(),670)
  }
  function roundInfo(){
-  if(!puzzle)return hunt.meta()
-  return {mode:ticket.day?'daily':'sandwich',pace:timed?'timed':'relaxed',source:ticket.transfer?'transfer':'direct'}
+  if(!puzzle)return {...hunt.meta(),via}
+  return {mode:ticket.day?'daily':'sandwich',pace:timed?'timed':'relaxed',source:ticket.transfer?'transfer':'direct',via}
  }
  function stack(items){
   return sandwich(items,ticket.cuts)
@@ -163,6 +170,7 @@ export function mount(root,ui){
   if(paused||mode!=='solve'||dest===puzzleState.at||phase!=='ready')return
   let old=puzzleState
   puzzleState=turn(old,dest)
+  if(dest!==-1&&puzzleState!==old)moved()
   phase='chop';at=clock;deadline=clock+540
   let ok=puzzleState.done>old.done
   stage.classList.toggle('surprise',ok);stage.classList.toggle('pinch',dest===-1)
@@ -186,7 +194,7 @@ export function mount(root,ui){
   let progress=1
   if(mode==='catch'){
    if(hunt.frame(clock)){
-    mode='result';hunt.finish();resultView();return
+    mode='result';hunt.finish({via,played:firstMove?'yes':'no'});resultView();return
    }
   }else if(mode==='solve'){
    solveFrame()
@@ -204,7 +212,7 @@ export function mount(root,ui){
    if(!previous||metric<previous)save(scoreKey,String(metric))
   }
   best=String(Number(read(scoreKey))||'—')
-  track('Game End',{...roundInfo(),result})
+  track('Game End',{...roundInfo(),result,played:firstMove?'yes':'no'})
   resultView()
  }
  function resultView(){
@@ -285,7 +293,7 @@ export function mount(root,ui){
   if(el.dataset.act==='language'){languages();return}
   if(hunt){
    const outcome=hunt.command(el,mode)
-   if(outcome==='next'){audio();uncover();start();return}
+   if(outcome==='next'){audio();uncover();start(el.dataset.act==='sail'?'map':'next');return}
    if(outcome==='menu'){uncover();if(el.classList.contains('altPlay')){audio();start()}else menu();return}
    if(outcome)return
   }
@@ -293,7 +301,7 @@ export function mount(root,ui){
   audio()
   if(el.hasAttribute('data-to')){if(!e.detail)jump(+el.dataset.to);return}
   const id=el.dataset.act
-  if(id==='start'||id==='again'||id==='restart'){uncover();start();return}
+  if(id==='start'||id==='again'||id==='restart'){uncover();start(id==='start'?'board':'retry');return}
   if(id==='pause'){paused?resume():suspend();return}
   if(id==='resume'){resume();return}
   if(id==='menu'){uncover();menu();return}
@@ -330,5 +338,19 @@ export function mount(root,ui){
  window.addEventListener('pagehide',suspend)
  setGameLanguage(initial)
  menu()
- return {tr:key=>tr(key),suspend,focusBack:()=>{if(paused)$('[data-act=resume]').focus({preventScroll:true})}}
+ const campaign=hunt?{
+  status:()=>({active:active(),open:hunt.openLevel()}),
+  play:level=>{
+   if(active()){
+    root.scrollIntoView({block:'center',behavior:'instant'})
+    const focus=paused?$('[data-act=resume]'):stage
+    focus?.focus({preventScroll:true})
+    return
+   }
+   if(!hunt.pickLevel(level-1))return
+   root.scrollIntoView({block:'start',behavior:'instant'})
+   audio();uncover();start('targets')
+  }
+ }:null
+ return {campaign,tr:key=>tr(key),suspend,focusBack:()=>{if(paused)$('[data-act=resume]').focus({preventScroll:true})}}
 }

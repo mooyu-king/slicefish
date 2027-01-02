@@ -239,6 +239,10 @@
 }
 @media(max-height:540px) and (orientation:landscape){
  .arena{padding-top:5px;--width:min(92vw,calc((100svh - 70px)*1.77778))}
+ /* Keep the next-star target or match score beside the result on short screens. */
+ .arena:has(.duelEnd,.levelEnd){--width:min(92vw,calc((100svh - 113px)*1.77778))}
+ .game:not(.wide,:fullscreen):has(.duelEnd,.levelEnd){display:flex;flex-direction:column}
+ .game:not(.wide,:fullscreen):has(.duelEnd,.levelEnd) #deck{order:1}
  .game{border-width:3px}
  .game:is(.wide,:fullscreen),.game:is(.wide,:fullscreen)[data-mode=puzzle]{display:grid;grid-template-columns:1fr 106px;grid-template-rows:1fr auto;align-content:center;gap:0}
  .game:is(.wide,:fullscreen)>*{width:100%!important}

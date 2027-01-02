@@ -1,6 +1,7 @@
 // Order of translations follows the language menu. English editorial content stays stable.
 export const names={en:"English",zh:"简体中文",es:"Español",fr:"Français",de:"Deutsch",pt:"Português",ja:"日本語"}
 const copy={
+ improve:"Next star|下一颗星|Próxima estrella|Prochaine étoile|Nächster Stern|Próxima estrela|次の星",
 duo:"2 Players|双人对战|2 jugadores|2 joueurs|2 Spieler|2 jogadores|2人対戦",
 levels:"Levels|选关|Niveles|Niveaux|Level|Fases|ステージ選択",
 level:"Level|关卡|Nivel|Niveau|Level|Fase|ステージ",

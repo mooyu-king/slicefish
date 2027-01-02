@@ -1,6 +1,8 @@
 import {names,translator} from './locales.js'
 
 const duelText={
+ series:'Wins|本次胜场|Victorias|Victoires|Siege|Vitórias|勝利数',
+ keepKeys:'Keep your controls. Switch roles.|按键不变，交换角色。|Mismos botones, nuevos roles.|Gardez vos touches et changez de rôle.|Gleiche Tasten, neue Rollen.|Mantenham os botões e troquem de papel.|操作はそのまま、役割を交代。',
  practice:'vs CPU|电脑陪练|Contra CPU|Contre IA|Gegen CPU|Contra CPU|CPU対戦',
  duel:'Fish vs Knife|小鱼对菜刀|Pez vs cuchillo|Poisson vs lame|Fisch vs Messer|Peixe vs faca|魚 vs 包丁',
  playDuel:'Start duel|开始对战|A jugar|Jouer|Los geht’s|Jogar|対戦開始',
