@@ -1,15 +1,11 @@
 import {dayOf} from './rules.js'
+import {menus,huntWaves,rating} from './voyage.js'
+export {menus,readMap} from './voyage.js'
 
 // Board coordinates are percentages of a 16:9 cutting board. All times are ms.
-// Each table sets pacing. The roster and groups are drawn by schedule().
-export const menus=[
- {name:'bay',seconds:35,rest:730,air:820},
- {name:'dock',seconds:31,rest:650,air:770},
- {name:'cove',seconds:30,rest:600,air:735},
- {name:'shoal',seconds:37,rest:565,air:710},
- {name:'wharf',seconds:34,rest:530,air:690},
- {name:'crown',seconds:32,rest:505,air:660}
-]
+// Daily and Rush keep their original pacing and seeded wave stream.
+const dailyPlan={seconds:37,rest:565,air:710,current:.61}
+const rushPlan={seconds:30,rest:505,air:660,current:.76}
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
 const mix=(a,b,t)=>a+(b-a)*t
 export const within=(p,q,x=8.4,y=10.6)=>((p.x-q.x)/x)**2+((p.y-q.y)/y)**2<=1
@@ -33,42 +29,39 @@ export function invitation(query,today=dayOf()){
   return {rush:true,seed:+rush,rival:timed?{hits:+timed[1],misses:+timed[2]}:null}
  }
  const value=params.get('daily')||today
- const runs=/^([1-6])\.(\d{1,10})$/.exec(params.get('table')||'')
+ const runs=/^([1-9]\d{0,2})\.(\d{1,10})$/.exec(params.get('table')||'')
  const vs=/^(\d{1,3})\.(\d{3,5})$/.exec(params.get('vs')||'')
  const rival=vs?{misses:Number(vs[1]),time:Number(vs[2])}:null
  if(params.has('daily')){
   if(!/^20\d\d-\d\d-\d\d$/.test(value)||!Number.isFinite(Date.parse(value))||dayOf(new Date(value))!==value||value>today)return {invalid:true}
   return {day:value,rival}
  }
- if(runs&&Number(runs[2])<=4294967295)return {stage:Number(runs[1])-1,seed:Number(runs[2]),rival}
- return {invalid:params.has('table')}
-}
-export function readMap(raw=''){
- const stars=menus.map(()=>0)
- let open=0
- for(let i=0;i<stars.length&&/^[123]$/.test(raw?.[i]);i++){
-  stars[i]=+raw[i]
-  open=Math.min(i+1,stars.length-1)
+ if(runs&&+runs[1]<=menus.length&&Number(runs[2])<=4294967295){
+  const cuts=/^(\d{1,3})\.(\d{3,5})$/.exec(params.get('cuts')||'')
+  return {stage:Number(runs[1])-1,seed:Number(runs[2]),rival:cuts?{swings:+cuts[1],time:+cuts[2]}:rival}
  }
- return {stars,open}
+ return {invalid:params.has('table')}
 }
 export const faster=(a,b)=>!b||a.misses<b.misses||(a.misses===b.misses&&a.time<b.time)
 export function challengeURL(s){
  if(s.rush)return '/?rush='+s.initial+(s.outcome?'&vs='+s.hits+'.'+s.misses:'')
  const query=s.day?'daily='+s.day:'table='+(s.stage+1)+'.'+s.initial
- return '/?'+query+(s.outcome==='clear'?'&vs='+s.misses+'.'+score(s).time:'')
+ return '/?'+query+(s.outcome==='clear'?(s.day?'&vs='+s.misses:'&cuts='+s.swings)+'.'+score(s).time:'')
 }
 export function score(s){
- return {misses:s.misses,time:s.completed||s.now,stars:s.outcome==='clear'?(s.misses===0?3:s.misses<=2?2:1):0}
+ const stars=s.outcome!=='clear'?0:s.day?(s.misses===0?3:s.misses<=2?2:1):rating(s.plan,s.swings)
+ return {misses:s.misses,swings:s.swings,time:s.completed||s.now,stars}
 }
 export function createRound(stage=0,seed=1,day='',escape=false,rush=false){
  stage=day?3:rush?5:stage
  const initial=day?dailySeed(day):seed>>>0
+ const level=menus[stage]
+ const plan=day||rush?sideWaves(initial,rush):{...level,waves:huntWaves(level,stream(initial^0xb372a9))}
  const s={stage,rush,tide:0,edge:-1,lastLandings:[],initial,seed:initial,day,escape,now:0,completed:0,hits:0,swings:0,misses:0,doubles:0,wave:0,
   aim:{x:50,y:58},aiming:false,fish:[],events:[],outcome:'',locked:0,blade:null,next:0,bells:1,
   fruit:[],stamina:100,lives:2,carrying:false,deliveries:0,dodges:0,threat:null,
-  plan:menus[stage],goal:0,bellSpot:null,scar:null}
- s.plan=schedule(stage,initial,rush,day)
+  plan,goal:0,bellSpot:null,scar:null}
+ s.bells=day||rush?1:level.bells
  const left=random(s)<.5
  s.fruit=[{kind:'lemon',x:left?16:84,y:32+random(s)*7,cut:false},{kind:'tomato',x:left?77:18,y:72+random(s)*4,cut:false}]
  if(escape){
@@ -94,10 +87,9 @@ export function drawOpening(stage,rush,last,roll=Math.random){
    fishStep(probe,f)
   }
   const {edge,goal}=round
-  const repeats=!rush&&goal===last?.goal?last.repeats+1:1
-  const opening={edge,goal,repeats,x:f.x,y:f.y,type:f.type}
+  const opening={edge,goal,x:f.x,y:f.y,type:f.type}
   const distance=last?Math.hypot(f.x-last.x,(f.y-last.y)*.5625):100
-  const penalty=(repeats>2?100:0)+(edge===last?.edge?25:0)+Math.max(0,17-distance)
+  const penalty=(edge===last?.edge?25:0)+Math.max(0,17-distance)
   if(penalty<cost){best={round,opening};cost=penalty}
   if(!cost)break
  }
@@ -125,27 +117,24 @@ function stream(key){
   return ((r^r>>>14)>>>0)/4294967296
  }
 }
-function schedule(stage,key,rush,day){
+function sideWaves(key,rush){
  const roll=stream(key^0xb372a9),pick=list=>list[Math.floor(roll()*list.length)]
- const base=menus[stage]
- const goal=day?7:rush?60:stage===0?pick([5,5,6]):stage<3?pick([5,6,7]):pick([6,7,7])
- const pool=['001223','00123346','01234467','012334567','112445667','1234556677'][stage]
- let remaining=goal
+ const pool=rush?'1234556677':'012334567'
+ let remaining=rush?60:7
  const waves=[]
  let last=''
- const first=stage===0?pick('0023'):pick(pool)
- // Each table introduces a signature behaviour but mixes its supporting cast.
- const must=day?['7','6','1','4','3','5']:stage===0?['1']:['','6','7','4','6','7'][stage].split('')
+ const first=pick(pool)
+ const must=rush?['7']:['7','6','1','4','3','5']
  while(remaining){
-  const duo=remaining===2||remaining>3&&waves.length>=1&&(rush||stage>=2||day)&&roll()<.61
+  const duo=remaining===2||remaining>3&&waves.length>=1&&roll()<.61
   const count=duo?2:1
   let group=''
   for(let i=0;i<count;i++){
    const allowed=[...pool].filter(x=>x!==last&&!group.includes(x))
    let type=pick(allowed)
    if(!waves.length)type=first
-   else if(must.length&&(!day||remaining>must.length-1)){
-    const pos=day?Math.floor(roll()*must.length):0
+   else if(must.length&&(rush||remaining>must.length-1)){
+    const pos=rush?0:Math.floor(roll()*must.length)
     type=must.splice(pos,1)[0]
    }
    group+=type;last=type
@@ -153,10 +142,7 @@ function schedule(stage,key,rush,day){
   remaining-=count
   waves.push(group)
  }
- if(stage===0&&waves[2].length===1&&waves[2]!==first&&roll()<.5){
-  [waves[1],waves[2]]=[waves[2],waves[1]]
- }
- return {...base,waves,seconds:rush?30:base.seconds}
+ return {...(rush?rushPlan:dailyPlan),waves}
 }
 function spawn(s){
  const wave=s.wave++
@@ -167,8 +153,9 @@ function spawn(s){
  const side=edge===s.edge?(edge+1+Math.floor(roll()*3))%4:edge
  s.edge=side
  s.seed=Math.floor(roll()*4294967296)
- const strength=s.rush?.76:s.day?.61:[.22,.38,.45,.55,.6,.7][s.stage]
- s.tide=wave&&roll()<strength?(roll()<.5?1:-1):0
+ s.tide=wave&&roll()<s.plan.current?(roll()<.5?1:-1):0
+ // The inlet introduces a regular cross-current. Late storms alternate it.
+ if(wave&&s.plan.area>=5&&(wave%2||s.plan.area>=8))s.tide=((s.initial+wave)&1)?1:-1
  s.bellSpot=null
  const seen=[]
  const speed=s.rush?Math.min(1,s.hits/14):0
@@ -210,11 +197,10 @@ function land(s,f){
  f.end=s.now+(f.paired?575:Math.max(355,pause-(s.rush?Math.min(s.hits*9,95):0))+bonus)
  f.drift=f.paired?f.face*4:0
  if(!f.paired&&!s.escape){
-  // Introduce skating on the third table before the faster currents.
   const inward=f.x>50?-1:1
-  const glide=s.stage===4?14:12
-  const skate=s.stage===2?13:s.stage===3?14:17
-  const current=s.stage===4?11:9
+  const glide=s.day||s.rush?12:10+s.plan.area
+  const skate=s.day?14:s.rush?17:11+s.plan.area
+  const current=s.day||s.rush?9:6+s.plan.area
   if(f.type===3||f.type===5)f.drift=inward*glide
   if(f.type===7)f.drift=inward*skate
   if(s.tide)f.drift+=s.tide*(f.type===7?14:current)
@@ -327,7 +313,8 @@ export function swing(s,p=s.aim){
  return true
 }
 export function canRing(s){
- return !s.outcome&&!s.escape&&!s.blade&&s.bells>0&&s.fish.length>0&&s.fish.every(f=>f.x>=9&&f.x<=91&&f.y>=10&&f.y<=91)
+ return !s.outcome&&!s.escape&&!s.blade&&s.bells>0&&s.fish.length>0&&
+  !(s.fish.length===2&&s.fish.some(f=>f.paired))&&s.fish.every(f=>f.x>=9&&f.x<=91&&f.y>=10&&f.y<=91)
 }
 export function ringBell(s){
  if(!canRing(s))return false

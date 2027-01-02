@@ -1,0 +1,27 @@
+.nav a[data-tab=duel]{position:relative}
+.nav a[data-tab=duel]:not([aria-current]){color:#9c310d;background:#ffebd2}
+.nav a[data-tab=duel]:not([aria-current]) .ico{color:#b63813}
+.nav a[data-tab=duel]:not([aria-current]):hover{background:#ffdaaa}
+.nav a[data-tab=duel]:not([aria-current]):after{content:"NEW";position:absolute;right:-3px;top:-9px;color:white;background:#b84018;padding:2px 5px;border-radius:6px;font-size:9px;letter-spacing:.06em}
+.ride>div{white-space:nowrap}
+.guideDuel{margin:18px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;background:#fff0d6;border-radius:18px}
+.guideDuel span{font-size:16px;font-weight:750;flex:1 1 320px;text-align:justify;text-align-last:start}
+.guideDuel .button{background:#8d3716;color:#fff;flex:none;font-size:16px;padding:10px 14px}
+.guideDuel .button:hover{background:#672309}
+@media(max-width:670px){.guideDuel .button{width:100%}}
+@media(max-width:1130px) and (min-width:901px){
+ .nav,.tools{gap:3px}
+ .nav a,.tools button{font-size:14px;padding-inline:10px;gap:5px}
+}
+@media(max-width:990px) and (min-width:901px){
+ header .brand{font-size:25px}header .brand img{width:45px}
+ .nav a,.tools button{font-size:13px;padding-inline:7px}
+}
+@media(max-width:570px){
+ .nav a{min-width:0;white-space:nowrap;padding-inline:0}
+ .nav a[data-tab=duel]:not([aria-current]):after{font-size:8px;top:0;right:-3px;padding-inline:2px}
+}
+@media(max-width:360px){.nav a{font-size:10px}.nav a[data-tab=duel]:not([aria-current]):after{top:-5px}}
+@media(max-height:510px) and (orientation:landscape){
+ .nav a[data-tab=duel]:not([aria-current]):after{top:0;right:-7px;font-size:8px}
+}

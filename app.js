@@ -6,7 +6,9 @@ const save=(key,value)=>{
  memory.set(key,value)
  try{localStorage.setItem('sf:'+key,value)}catch{persistent=false}
 }
-function read(key){
+function read(key,fresh=false){
+ // Re-read level records when another tab may have improved the same run.
+ if(fresh&&persistent)try{return localStorage.getItem('sf:'+key)}catch{persistent=false}
  try{return memory.get(key)??localStorage.getItem('sf:'+key)}catch{persistent=false;return memory.get(key)}
 }
 const dialog=$('dialog')
@@ -32,6 +34,42 @@ function open(type,title,body,host=document.body){
  if(!dialog.open) dialog.showModal()
 }
 const openGame=(type,title,body)=>open(type,title,body,gameLayer)
+function showIllustration(button){
+ const figure=button.closest('figure')
+ const image=figure.querySelector('img').cloneNode()
+ image.className='zoomed'
+ image.loading='eager'
+ image.draggable=false
+ open('zoom','Illustration','<div class="lens" tabindex="0" role="region" aria-label="Image detail"></div><p></p>')
+ const lens=dialog.querySelector('.lens')
+ lens.append(image)
+ dialog.querySelector('p').textContent=figure.querySelector('figcaption').textContent
+ const toggle=document.createElement('button')
+ toggle.className='magnify'
+ toggle.setAttribute('aria-label','Double image size')
+ toggle.setAttribute('aria-pressed','false')
+ toggle.innerHTML=icon('zoom')+'2×'
+ dialog.querySelector('.modal-title').insertBefore(toggle,dialog.querySelector('[data-act=close]'))
+ toggle.addEventListener('click',()=>{
+  const large=lens.classList.toggle('magnified')
+  toggle.setAttribute('aria-pressed',String(large))
+  lens.scrollLeft=(lens.scrollWidth-lens.clientWidth)/2
+  lens.scrollTop=large?(lens.scrollHeight-lens.clientHeight)/2:0
+ })
+ // Touch and trackpad use native scrolling. Mouse users can drag the same area.
+ let drag
+ lens.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse'||e.button!==0)return
+  lens.setPointerCapture(e.pointerId)
+  drag={x:lens.scrollLeft+e.clientX,y:lens.scrollTop+e.clientY}
+ })
+ lens.addEventListener('pointermove',e=>{
+  if(!drag||!lens.hasPointerCapture(e.pointerId))return
+  lens.scrollLeft=drag.x-e.clientX
+  lens.scrollTop=drag.y-e.clientY
+ })
+ lens.addEventListener('lostpointercapture',()=>{drag=null})
+}
 async function copy(url,pwa=false){
  const host=pwa?document.body:gameLayer
  try{
@@ -114,9 +152,11 @@ document.addEventListener('click',async e=>{
   button.title=button.ariaLabel=paused?'Resume updates':'Pause updates'
   button.innerHTML=icon(paused?'play':'pause')
  }
- if(id==='zoom'){
-  const img=button.parentElement.querySelector('img')
-  open('zoom','Illustration',`<img class="zoomed" alt="${img.alt}" src="${img.src}"><p>${button.closest('figure').querySelector('figcaption').textContent}</p>`)
+ if(id==='zoom')showIllustration(button)
+ if(id==='drill'){
+  const fish=button.dataset.role==='fish'
+  $('#drill-answer').textContent=fish?'Let your friend aim at the middle. Jump to either edge after the ring appears. Return only when the knife has landed.':'Start with a strike in the middle. Watch which side your friend prefers. Aim there on the next swing and see if they repeat it.'
+  document.querySelectorAll('[data-act=drill]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
  }
  if(id==='try'){
   const index=Number(button.dataset.answer)
@@ -130,13 +170,19 @@ if(location.pathname==='/sandwich-game/'&&new URLSearchParams(location.search).h
 }
 if($('#game')){
  try{
-  const {mount}=await import('./game.js')
+  const {mount}=$('#game').dataset.mode==='duel'?await import('./duel.js'):await import('./game.js')
   game=mount($('#game'),{icon,action,mini,read,save,open:openGame,close,share,track,persistent:()=>persistent})
  }catch(e){
   console.error(e)
   $('#stage').innerHTML='<div class="failure">Could not load this game. <a href="">Reload</a></div>'
  }
 }
+document.addEventListener('click',e=>{
+ const link=e.target.closest('a[href="/two-player/"]')
+ if(link)track('Duel Link',{from:link.closest('header')?'nav':link.closest('.ticker')?'news':link.closest('footer')?'footer':'body'})
+})
+const targets=$('.targets')
+if(targets)import('./targets.js').then(({bindTargets})=>bindTargets(targets))
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('/sw.js').catch(()=>track('PWA Service Worker Error'))
 }

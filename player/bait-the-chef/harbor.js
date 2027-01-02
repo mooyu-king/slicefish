@@ -3,6 +3,8 @@ import {order,transferQuery,dayOf,platter} from '/rules.js'
 import {recorder,streakOf,drawCard} from '/highlights.js'
 import {menus,canRing,createRound,drawOpening,advance,aimAt,swing,dodge,ringBell,readMap,invitation,challengeURL,score,faster} from '/hunt.js'
 import {fishRenderer} from '/lagoon.js'
+import {betterRun,saveClear,rating} from '/voyage.js'
+import {levelPicker} from '/atlas.js'
 
 const citrus=`<svg viewBox="0 0 100 98" aria-hidden="true"><ellipse fill="#af5306" cx="50" cy="55" rx="46" ry="39"/><ellipse fill="#ffc518" cx="50" cy="49" rx="46" ry="38"/><g transform="translate(50 44) scale(1 .81)"><circle r="43" fill="#fff8d9"/><circle r="38" fill="#ffdd38"/>${Array.from({length:9},(_,i)=>`<g transform="rotate(${i*40})"><path d="M0 0V-40" stroke="#fff9cf" stroke-width="3"/><path d="M7-32L4-15M13-28L9-18" stroke="#fff08a" stroke-width="3" stroke-linecap="round"/></g>`).join('')}<circle r="6" fill="white"/></g></svg>`
 const crate=`<svg viewBox="0 0 138 112" aria-hidden="true"><path d="M22 57Q34-28 108 44" fill="none" stroke="#823614" stroke-width="9"/><path d="M7 29H128L113 95Q69 114 21 95Z" fill="#bb5923" stroke="#642f19" stroke-width="5"/><ellipse fill="#652d23" cx="67" cy="32" rx="60" ry="16"/><path d="M8 33Q69 60 127 33M13 62Q69 84 120 62M20 84Q70 99 116 84" fill="none" stroke="#ffc559" stroke-width="9" stroke-linecap="round"/></svg>`
@@ -18,27 +20,28 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
  const quiet=matchMedia('(prefers-reduced-motion: reduce)')
  const canvas=document.createElement('canvas')
  canvas.className='water3d';canvas.setAttribute('aria-hidden','true')
- let renderer,trip=invitation(location.search),map=readMap(read('bayStars'))
+ const fresh=key=>read(key,true)
+ const progress=()=>readMap(fresh('bayStars'),fresh)
+ let renderer,trip=invitation(location.search),map=progress()
+ let blocked=trip.stage>map.open
+ if(blocked)trip=invitation('')
  let stageId=trip.stage??map.open,kind=trip.rush?'rush':trip.day?'daily':new URLSearchParams(location.search).has('escape')?'escape':'hunt'
  let s,hand,plates=[],startKey='',feedback='',lastHud='',lastFrame=0,first=null,best=null
  let movie=null,tape,lastEntry,offer
  const down=new Set(),views=new Map()
  const playing=()=>!!s&&!s.outcome&&live()
- const stageName=()=>kind==='rush'?tr('rush')+' · 30s':kind==='daily'?tr('daily')+' · '+(trip.day||dayOf()):kind==='escape'?tr('escape'):tr(menus[stageId].name)+' · '+(stageId+1)+' / '+menus.length
+ const stageName=()=>kind==='rush'?tr('rush')+' · 30s':kind==='daily'?tr('daily')+' · '+(trip.day||dayOf()):kind==='escape'?tr('escape'):tr('levels')+' · '+(stageId+1)+' / '+menus.length
  const status=key=>{if(key!==feedback){message(key);feedback=key}}
  const meta=()=>({mode:kind,table:kind==='hunt'?stageId+1:0,source:trip.rival?'invite':'direct'})
  const readScore=k=>{
   const [misses,time]=String(read(k)||'').split('.').map(Number)
   return Number.isInteger(misses)&&misses>=0&&time>0?{misses,time}:null
  }
- const describe=v=>v.hits!==undefined?v.hits+' '+tr('landed')+' · '+v.misses+' '+tr('missCount'):v.misses+' '+tr('missCount')+' · '+clockText(v.time)
+ const describe=v=>v.hits!==undefined?v.hits+' '+tr('landed')+' · '+v.misses+' '+tr('missCount'):(v.swings!==undefined?v.swings+' '+tr('knifeCount'):v.misses+' '+tr('missCount'))+' · '+clockText(v.time)
  function choices(select){
   return ['hunt','escape','rush','daily'].map((key,i)=>select(key,tr(key),['blade','fish','normal','daily'][i],kind===key)).join('')
  }
- function showMap(){
-  const entries=menus.map((menu,i)=>`<button data-table="${i}" ${i>map.open?'disabled':''} aria-pressed="${i===stageId}"><b>${i+1}</b><span>${tr(menu.name)}</span><small>${map.stars[i]?icon('star')+map.stars[i]:icon(i>map.open?'lock':'play')}</small></button>`).join('')
-  open('map',tr('hunt'),'<div class="ports">'+entries+'</div>')
- }
+ const atlas=levelPicker({$,tr,icon,open,close,getMap:()=>map=progress(),start:i=>{choose('hunt');stageId=i}})
  function welcome(){
   s=null;feedback=''
   const date=trip.day||dayOf()
@@ -49,12 +52,13 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
    const log=streakOf(read('daysCleared'),date)
    stage.insertAdjacentHTML('beforeend',`<div class="week"><strong>${tr('streak')} · ${log.count}</strong><div>${log.days.map(on=>'<i class="'+(on?'filled':'')+'"></i>').join('')}</div></div>`)
   }
-  if(trip.rival)message('rival',' · '+describe(trip.rival))
+  if(blocked)message('unlock',' · '+(map.open+1))
+  else if(trip.rival)message('rival',' · '+describe(trip.rival))
   else if(record)message('best',describe(record))
   else if(kind==='escape')message('steal')
   else if(kind==='rush')message('rushGoal')
   else if(kind==='daily')message('dailyGoal')
-  else message('intro')
+  else message('intro',` · ${icon('fish')} ${menus[stageId].goal} · <b class="starGoal">★★★</b> ≤ ${menus[stageId].par} ${icon('blade')}`)
   for(const key of ['classic','daily']){
    const link=document.querySelector('[data-tab='+key+']')
    if((kind==='daily')===(key==='daily'))link.setAttribute('aria-current','page')
@@ -62,11 +66,12 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   }
  }
  function choose(id){
-  kind=id;trip=invitation('');offer=undefined
+  kind=id;trip=invitation('');offer=undefined;blocked=false
   if(stageId>map.open)stageId=map.open
   history.replaceState(null,'','/player/slice-fish'+(id==='daily'?'/?daily':id==='escape'?'/?escape':id==='rush'?'/?rush':'/'))
  }
  function start(){
+  if(blocked)choose('hunt')
   if(kind==='daily'&&!new URLSearchParams(location.search).get('daily'))trip.day=dayOf()
   const day=kind==='daily'?trip.day||dayOf():''
   if(day||trip.seed!==undefined||kind==='escape'){
@@ -81,7 +86,7 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
    track('Daily Play',{attempt:log.done?'retry':'first',yesterday:log.yesterday?'yes':'no'})
    if(!log.done)save('daysPlayed',log.value)
   }
-  startKey=s.day?'bay2:'+s.day:'bayBest2:'+stageId+':'+s.goal
+  startKey=s.day?'bay2:'+s.day:''
   plates=[];hand=null;lastHud='';feedback='';lastFrame=0
   down.clear()
   tape=recorder()
@@ -155,11 +160,23 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   ribbon.hidden=!s.tide
   ribbon.classList.toggle('west',s.tide<0)
   const left=Math.ceil(s.plan.seconds-(s.completed||s.now)/1000)
-  const stamp=[left,s.hits,s.doubles,s.lives,s.dodges,s.deliveries,s.misses,s.bells].join('_')
+  const stamp=[left,s.hits,s.swings,s.doubles,s.lives,s.dodges,s.deliveries,s.misses,s.bells].join('_')
   if(lastHud!==stamp){
    const pills=s.escape?[[icon('heart'),s.lives],[icon('fish'),s.dodges],[icon('lemon'),s.deliveries]]:
+    !s.day&&!s.rush?[[icon('fish'),s.hits+' / '+s.goal],[icon('blade'),s.swings],[icon('timer'),Math.max(0,left)]]:
     [[icon('fish'),s.rush?s.hits:s.hits+' / '+s.goal],[icon('close'),s.rush?s.misses+' / 3':s.misses],[icon('timer'),Math.max(0,left)]]
-   $('.chaseScore').innerHTML=pills.map(([img,num],i)=>`<strong class="pill${i}">${img}<span>${num}</span></strong>`).join('')
+   const campaign=!s.day&&!s.rush&&!s.escape
+   $('.chaseScore').innerHTML=(campaign?`<strong class="levelTag">${icon('flag')}${s.stage+1}</strong>`:'')+pills.map(([img,num],i)=>`<strong class="pill${i}">${img}<span>${num}</span></strong>`).join('')
+   if(campaign){
+    const badge=$('.pill1')
+    const tier=rating(s.plan,s.swings)
+    badge.querySelector('span').innerHTML=`${s.swings} · <i>${'★'.repeat(tier)}</i>${tier===1?'':' ≤ '+(tier===3?s.plan.par:s.plan.two)}`
+    badge.setAttribute('aria-label',s.swings+' '+tr('knifeCount')+' · '+tr('stars')+' '+tier)
+    const bell=$('.bell')
+    bell.querySelector('small').textContent=String(s.bells)
+    bell.classList.add('counted')
+    bell.setAttribute('aria-label',tr('bell')+' · '+s.bells)
+   }
    lastHud=stamp
   }
   const meter=$('.meter i')
@@ -356,30 +373,24 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
    const saved=Number(read('lemonRun'))||0
    const points=s.dodges+s.deliveries*5
    best=Math.max(saved,points);save('lemonRun',String(best))
-  }else{
+  }else if(s.day){
    best=readScore(startKey)
    const final=score(s)
-   if(s.day){
-    const k='opening2:'+s.day
-    if(s.day===dayOf()&&s.outcome==='clear'){
-     const log=streakOf(read('daysCleared'),s.day)
-     if(!log.done)save('daysCleared',log.value)
-    }
-    if(!read(k))save(k,s.outcome==='clear'?final.misses+'.'+final.time:'timeout')
-    first=readScore(k)
+   const k='opening2:'+s.day
+   if(s.day===dayOf()&&s.outcome==='clear'){
+    const log=streakOf(read('daysCleared'),s.day)
+    if(!log.done)save('daysCleared',log.value)
    }
-   if(s.outcome==='clear'){
-    if(faster(final,best)){
-     best=final;save(startKey,final.misses+'.'+final.time)
-    }
-    if(!s.day&&trip.stage===undefined){
-     map.stars[stageId]=Math.max(map.stars[stageId],final.stars)
-     const value=map.stars.join('')
-     save('bayStars',value);map=readMap(value)
-    }
-    plates=Array(s.goal).fill(1)
+   if(!read(k))save(k,s.outcome==='clear'?final.misses+'.'+final.time:'timeout')
+   first=readScore(k)
+   if(s.outcome==='clear'&&faster(final,best)){
+    best=final;save(startKey,final.misses+'.'+final.time)
    }
+  }else{
+   map=saveClear(fresh,save,s)
+   best=map.records[stageId]
   }
+  if(s.outcome==='clear')plates=Array(s.goal).fill(1)
   track('Game End',{...meta(),result:s.outcome,hits:s.hits,misses:s.misses,swings:s.swings,doubles:s.doubles,dodges:s.dodges,lemons:s.deliveries})
  }
  function plateNote(){
@@ -395,14 +406,25 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   const dish=$('.dish')
   const total=platter(plates).total
   const detail=`<small class="caughtCount">${icon('fish')}${s.hits} / ${s.goal}</small>`
-  dish.innerHTML=detail+service(plates)+`<div class="sum">${plates.join('+')} = <b>${total} ${tr('pieces')}</b></div>`
+  const formula=plates.length<=7?plates.join('+')+' = ':icon('fish')+s.goal+' → '
+  dish.innerHTML=detail+service(plates)+`<div class="sum">${formula}<b>${total} ${tr('pieces')}</b></div>`
  }
  function performanceNote(){
   return s.doubles?s.doubles+' × '+tr('double'):tr('accuracy')+' '+Math.round(100*(s.swings-s.misses)/Math.max(1,s.swings))+'%'
  }
+ function huntTicket(win,champion,stars){
+  const high=map.stars[stageId]
+  // A higher legacy star rating has no reliable knife count attached.
+  const dated=best&&rating(s.plan,best.swings)===high
+  const record=high?`<small class="personal">${tr('best')} <b>★${high}</b> ${dated?icon('blade')+best.swings+' · '+clockText(best.time):''}</small>`:''
+  const name=champion?tr('champion'):tr('level')+' '+(stageId+1)+' '+icon('tick')
+  return `${win?stars:''}<h2>${win?name:tr('clock')+' · '+(stageId+1)}</h2>
+   <strong>${icon('blade')}${s.swings} ${tr('knifeCount')} · ${win?clockText(s.completed):icon('fish')+s.hits+'/'+s.goal}</strong>
+   <small class="starLimits">★★★ ≤ ${s.plan.par} · ★★ ≤ ${s.plan.two} ${icon('blade')}</small>${record}`
+ }
  function result(){
   const win=s.outcome==='clear',last=stageId===menus.length-1
-  const onward=win&&!s.day&&trip.stage===undefined&&!last
+  const onward=win&&!s.day&&!last&&stageId<map.open
   const comparable=trip.rival&&win
   const cfg=score(s),ready=win&&tr(onward?'advance':'again')
   const again=action('again',tr('again'),'retry')
@@ -410,24 +432,26 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   const fork=action('prepare',tr('prep'),'blade','button secondary')
   const buttons=win?(onward?mini('again',tr('again'),'retry'):mini('share',tr('share'),'share'))+fork+
    action(onward?'advance':'again',ready,onward?'right':'retry'):share+again
-  const stars=`<div class="rating">${[1,2,3].map(n=>`<span class="${n<=cfg.stars?'earned':''}">${icon('star')}</span>`).join('')}</div>`
-  const champion=last&&!s.day&&trip.stage===undefined
+  const stars=`<div class="rating" role="img" aria-label="${tr('stars')} ${cfg.stars} / 3">${[1,2,3].map(n=>`<span class="${n<=cfg.stars?'earned':''}">${icon('star')}</span>`).join('')}</div>`
+  const champion=last&&!s.day
   const title=s.escape?tr('escape'):win?tr(champion?'champion':s.doubles?'double':'winBay'):tr('clock')
   const stat=`<strong>${icon('blade')}${s.swings} ${tr('knifeCount')} · ${s.misses} ${tr('missCount')}</strong>`
-  const badge=s.day?`${tr('first')} ${first?first.misses+'× / '+clockText(first.time):'—'}`:tr('accuracy')+' '+Math.round(100*(s.swings-s.misses)/s.swings)+'%'
-  const note=win?`<small>${icon('timer')}${clockText(cfg.time)} · ${badge}</small><small class="personal">${tr('best')} ${best.misses} ${tr('missCount')} · ${clockText(best.time)}</small>`:''
+  const badge=`${tr('first')} ${first?first.misses+'× / '+clockText(first.time):'—'}`
+  const note=win&&s.day?`<small>${icon('timer')}${clockText(cfg.time)} · ${badge}</small><small class="personal">${tr('best')} ${best.misses} ${tr('missCount')} · ${clockText(best.time)}</small>`:''
+  const hunt=!s.rush&&!s.day&&!s.escape
   const ticket=s.rush?`<h2>${tr('rush')}</h2><strong>${icon('fish')}${s.hits} · ${tr('best')} ${best}</strong>${stat}<small>${clockText(s.now)} · ${performanceNote()}</small>`:s.escape?`<h2>${title}</h2><strong>${icon('fish')}${s.dodges} + ${icon('lemon')}${s.deliveries} × 5</strong><small>${tr('points')} ${s.dodges+s.deliveries*5} · ${tr('best')} ${best}</small>`:
-   `${win?stars:`<strong>${icon('fish')}${s.hits} / ${s.goal}</strong>`}<h2>${title}</h2>${stat}${note}`
+   hunt?huntTicket(win,champion,stars):`${win?stars:`<strong>${icon('fish')}${s.hits} / ${s.goal}</strong>`}<h2>${title}</h2>${stat}${note}`
   const dish=win?'':s.rush?fish(2):s.hits?service(Array(s.hits).fill(1)):fish(s.escape?0:1,s.escape)
-  stage.innerHTML=`<div class="receipt banquet voyageEnd ${win?'success':'lost'}">
+  stage.innerHTML=`<div class="receipt banquet voyageEnd ${hunt?'levelEnd':''} ${win?'success':'lost'}">
    <div class="dish">${dish}</div><div class="ticket">${ticket}</div>
    <div class="result-actions ${win?'trio':''}">${buttons}</div></div>`
   if(win){
    updatePlate()
-   if(comparable)message(faster(cfg,trip.rival)?'ahead':faster(trip.rival,cfg)?'rival':'tie',describe(trip.rival))
+   const better=trip.rival?.swings===undefined?faster:betterRun
+   if(comparable)message(better(cfg,trip.rival)?'ahead':better(trip.rival,cfg)?'rival':'tie',describe(trip.rival))
    else if(s.day&&s.day===dayOf())message('streak',' · '+streakOf(read('daysCleared'),s.day).count)
    else if(s.day)message('dailyGoal')
-   else plateNote()
+   else message(champion?'champion':'winBay',' · '+s.misses+' '+tr('missCount')+(s.doubles?' · '+s.doubles+' × '+tr('double'):'')+(!ui.persistent()?' · '+tr('local'):''))
   }else if(s.rush&&trip.rival){
    const delta=s.hits-trip.rival.hits||trip.rival.misses-s.misses
    message(delta>0?'ahead':delta<0?'rival':'tie',describe(trip.rival))
@@ -435,14 +459,14 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
  }
  function command(el,mode){
   const id=el.dataset.act
-  if(mode==='menu'){
-   if(el.dataset.table!==undefined){
-    const n=Number(el.dataset.table)
-    if(menus[n]&&n<=map.open){
-     close();choose('hunt');stageId=n;return 'menu'
-    }
+  if((mode==='menu'||mode==='result')&&kind==='hunt'){
+   if(id==='map'){
+    if(movie)restore()
+    atlas.show(stageId);return 'done'
    }
-   if(id==='map'){showMap();return 'done'}
+   if(el.closest('.atlas'))return atlas.command(el)
+  }
+  if(mode==='menu'){
    if(['hunt','daily','escape','rush'].includes(id)){choose(id);return 'menu'}
   }
   if(mode==='catch'&&id==='bell'&&playing()){
@@ -451,9 +475,9 @@ export function harbor({stage,$,ui,tr,beep,message,burst,restore,live}){
   if(mode!=='result')return
   if(id==='stopFilm'||movie&&id==='share'){restore();if(id==='stopFilm')return 'done'}
   if(id==='replay'){playReplay();return 'done'}
-  if(id==='menu'&&kind==='hunt'&&s.outcome==='clear'&&trip.stage===undefined)stageId=map.open
+  if(id==='menu'&&kind==='hunt'){choose('hunt');stageId=map.open}
   if(s.outcome!=='clear')return
-  if(id==='advance'&&!s.day&&trip.stage===undefined&&stageId<map.open){stageId++;return 'next'}
+  if(id==='advance'&&!s.day&&stageId<map.open){choose('hunt');stageId++;return 'next'}
   if(id==='prepare'){
    open('prep',tr('prep'),'<div class="prepEditor">'+kitchen()+'</div>');return 'done'
   }

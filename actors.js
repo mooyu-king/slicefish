@@ -141,6 +141,13 @@ const arrangement={
  6:[[95,108,110],[204,89,114],[313,109,110],[90,182,112],[200,205,112],[306,184,112]],
  7:[[147,74,104],[250,74,104],[86,146,110],[198,143,110],[308,146,110],[145,216,104],[251,215,104]]
 }
+// Keep the outside pieces on the oval plate and allow every portion to show.
+for(const [size,rows] of Object.entries({8:[3,2,3],9:[3,3,3],10:[3,4,3],11:[3,4,4],12:[4,4,4]})){
+ arrangement[size]=rows.flatMap((count,row)=>Array.from({length:count},(_,i)=>{
+  const spacing=(row===1?338:282)/count
+  return [200+(i-(count-1)/2)*spacing,80+row*67+(i%2?3:-3),Math.min(spacing+1,102)]
+ }))
+}
 export function service(cuts){
  const rim=(x,y,rx,ry,color)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${color}"/>`
  const plate=rim(201,166,193,131,'#ad754d55')+rim(200,158,193,132,'#4c99a6')+rim(200,148,194,133,'#fffef0')+rim(200,148,187,126,'#176b80')+rim(200,148,181,120,'#a2e3da')+rim(200,148,176,115,'#feffff')+rim(200,148,162,105,'#c3e2dc')+rim(200,151,160,101,'#e9f8ef')

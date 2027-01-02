@@ -59,7 +59,7 @@ export function mount(root,ui){
   const controls=active()?action('pause',tr('pause'),'pause','option')+mini('restart',tr('restart'),'retry')+mini('menu',tr('menu'),'home'):
    mode==='result'?action('menu',tr('menu'),'home','option')+(hunt?action('replay',tr('replay'),'film','option'):''):choices
   const mute=sound?'mute':'audio',screen=wide()?'shrink':'expand'
-  $('.choices').innerHTML=controls
+  $('.choices').innerHTML=controls+(mode==='result'&&hunt?.meta().mode==='hunt'?action('map',tr('levels'),'flag','option'):'')
   $('#gameTools').innerHTML=mini('help',tr('help'))+mini('sound',tr(mute),sound?'audio':'mute')+mini('share',tr('share'))+mini('screen',tr(screen),screen)
   $('[data-act=sound]').setAttribute('aria-pressed',String(sound))
   $('[data-act=screen]').setAttribute('aria-pressed',String(wide()))
@@ -92,7 +92,20 @@ export function mount(root,ui){
     plate.className='handoff';plate.innerHTML=(ticket.cuts?service(ticket.cuts):food(order(idx).base))+icon('right')+food('B')
     $('#switcher').prepend(plate)
    }
-  }else hunt.welcome()
+  }else{
+   hunt.welcome()
+   const lobby=document.getElementById('lobby')
+   if(lobby instanceof window.HTMLTemplateElement){
+    const selected=$('.choices [aria-pressed=true]').dataset.act
+    const alt=selected==='escape'?'hunt':'escape'
+    stage.className='stage board quickBoard'
+    $('.startbox').remove()
+    stage.append(lobby.content.cloneNode(true))
+    $('.quickActions').innerHTML=action('start',tr('play')+' · '+tr(selected),'play','hotPlay')
+     +action(alt,tr(alt),alt==='hunt'?'blade':'fish','altPlay')
+     +`<a href="/two-player/">${icon('duo')}${tr('duo')}</a>`
+   }
+  }
   if(!ui.persistent())hint.insertAdjacentHTML('beforeend','<small>'+tr('local')+'</small>')
  }
  function start(){
@@ -272,8 +285,8 @@ export function mount(root,ui){
   if(el.dataset.act==='language'){languages();return}
   if(hunt){
    const outcome=hunt.command(el,mode)
-   if(outcome==='next'){uncover();start();return}
-   if(outcome==='menu'){uncover();menu();return}
+   if(outcome==='next'){audio();uncover();start();return}
+   if(outcome==='menu'){uncover();if(el.classList.contains('altPlay')){audio();start()}else menu();return}
    if(outcome)return
   }
   if(el.closest('dialog'))return
@@ -285,7 +298,7 @@ export function mount(root,ui){
   if(id==='resume'){resume();return}
   if(id==='menu'){uncover();menu();return}
   if(id==='sound'){sound=!sound;save('sound',sound?'on':'off');audio();beep();deckView();return}
-  if(id==='help'){open('help',tr('help'),`<p lang="${root.lang}">${tr(languageHint())}</p>${action('close',tr('close'),'tick')}`);return}
+  if(id==='help'){open('help',tr('help'),`<p lang="${root.lang}">${tr(languageHint())}</p>${hunt?.meta().mode==='hunt'?'<p>'+tr('starRule')+'</p>':''}${action('close',tr('close'),'tick')}`);return}
   if(id==='screen'){toggleScreen();return}
   if(id==='share'){
    suspend()
